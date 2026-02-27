@@ -2,6 +2,7 @@ use tokio::net::TcpStream;
 use tokio::net::tcp::OwnedWriteHalf;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, AsyncBufReadExt};
 use std::io::{self, Write};
+use std::net::SocketAddr;
 
 async fn connect(ip_addr: &str, port: i32) {
     // Se connecter au serveur
@@ -18,6 +19,8 @@ async fn connect(ip_addr: &str, port: i32) {
 }
 
 async fn communicate(stream: TcpStream) {
+    let from_addr = stream.local_addr().unwrap();
+    let to_addr = stream.peer_addr().unwrap();
     // Split de la partie lecture et de la partie écriture du stream
     let (mut stream_read_half, mut stream_write_half) = stream.into_split();
     
@@ -25,7 +28,7 @@ async fn communicate(stream: TcpStream) {
     tokio::spawn(
         async move {
             loop {
-                let message_to_send = input().await;
+                let message_to_send = input(from_addr, to_addr).await;
                 send_message(&mut stream_write_half, message_to_send).await;
             }
         }
@@ -57,7 +60,7 @@ async fn communicate(stream: TcpStream) {
     }
 }
 
-async fn input() -> String {
+async fn input(from_addr: SocketAddr, to_addr: SocketAddr) -> String {
     let stdin = tokio::io::stdin();
     let mut reader = BufReader::new(stdin);
     let mut message_to_send = String::new();
@@ -66,7 +69,10 @@ async fn input() -> String {
     io::stdout().flush().expect("Impossible de vider le tampon stdout");
     reader.read_line(&mut message_to_send).await.expect("Erreur de la lecture du message");
 
-    message_to_send.trim().to_string()
+    message_to_send = message_to_send.trim().to_string();
+
+    // COMMAND ARG_TAG=ARG_CONTENT ARG_TAG=ARG_CONTENT
+    format!("SEND FROM={} TO={} CONTENT={}", from_addr, to_addr, message_to_send)
 }
 
 async fn send_message(stream_write_half: &mut OwnedWriteHalf, message_to_send: String) {

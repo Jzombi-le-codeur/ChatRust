@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use tokio::net::{TcpListener};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 
 async fn listen(ip_addr: &str, port: i32) {
     // Ecoute du serveur
@@ -16,7 +17,7 @@ async fn listen(ip_addr: &str, port: i32) {
                         // Créer une tâche asynchrone, qui gère la communication avec un client
                         tokio::spawn(
                             async move {
-                                communicate(&mut stream, addr).await;
+                                communicate(&mut stream).await;
                             }
                         );
                     }
@@ -32,7 +33,7 @@ async fn listen(ip_addr: &str, port: i32) {
     }
 }
 
-async fn communicate(stream: &mut tokio::net::TcpStream, addr: SocketAddr) {
+async fn communicate(stream: &mut tokio::net::TcpStream) {
     // Tampon Mémoire pour recevoir les messages du client
     let mut buffer = [0; 1024];
     loop {
@@ -44,11 +45,11 @@ async fn communicate(stream: &mut tokio::net::TcpStream, addr: SocketAddr) {
             }
             Ok(n) => {
                 // Lire le message du client
-                let message = String::from_utf8_lossy(&buffer[..n]);
-                println!("{} : Message reçu : {}", addr, message);
+                let message = String::from_utf8_lossy(&buffer[..n]).to_string();
+                println!("Message reçu : {}", message);
 
                 // Définir et envoyer la réponse
-                let response = format!("Message reçu : \"{}\"", message);
+                let response = "Message reçu !";
                 match stream.write(response.as_bytes()).await {
                     Ok(_) => {
                         println!("Message envoyé !");
@@ -73,3 +74,4 @@ async fn main() {
     // Lancer le serveur
     tokio::join!(listen("127.0.0.1", 8080));
 }
+  
